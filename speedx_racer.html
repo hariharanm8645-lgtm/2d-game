@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SpeedX Highway Racer</title>
+<style>
+  * { -webkit-tap-highlight-color: transparent; user-select: none; box-sizing: border-box; }
+  html, body { margin:0; padding:0; overflow:hidden; background:#87ceeb; font-family:'Segoe UI', Arial, sans-serif; touch-action:none; }
+
+  /* ---- Top-left stats panel ---- */
+  #statsPanel {
+    position:absolute; top:14px; left:14px; z-index:10;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .statRow {
+    background:rgba(15,20,30,0.72); border-radius:8px;
+    padding:6px 14px; color:#cfd6e0; font-size:14px; letter-spacing:1px;
+    display:flex; justify-content:space-between; gap:20px; min-width:170px;
+  }
+  .statRow span.val { color:#ffd23f; font-weight:bold; font-size:17px; }
+  #posVal { color:#ffd23f; }
+
+  /* ---- Minimap ---- */
+  #minimap {
+    position:absolute; top:150px; left:14px; z-index:10;
+    width:130px; height:130px; border-radius:50%;
+    background:rgba(15,20,30,0.72); border:2px solid rgba(255,255,255,0.4);
+  }
+
+  /* ---- Top-right speed panel ---- */
+  #speedPanel {
+    position:absolute; top:14px; right:14px; z-index:10;
+    background:rgba(15,20,30,0.72); border-radius:10px; padding:10px 16px;
+    color:white; text-align:right; min-width:190px;
+  }
+  #speedVal { font-size:40px; font-weight:800; line-height:1; }
+  #speedUnit { font-size:13px; color:#a0a8b8; letter-spacing:1px; }
+  #gearBarRow { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  #gearBar { flex:1; height:10px; border-radius:5px; overflow:hidden; display:flex; background:#333; }
+  #gearBar div { flex:1; }
+  #gearNum { background:#222; border-radius:5px; padding:2px 8px; font-weight:bold; }
+  #distRow { margin-top:8px; font-size:13px; color:#a0a8b8; display:flex; justify-content:space-between; }
+  #distRow span.val { color:white; font-weight:bold; font-size:15px; }
+
+  /* ---- Message overlay ---- */
+  #msg {
+    position:absolute; top:42%; left:50%; transform:translate(-50%,-50%);
+    color:white; font-size:26px; font-weight:bold; text-shadow:2px 2px 4px black;
+    z-index:20; text-align:center; pointer-events:none; white-space:pre-line;
+  }
+  #restartBtn {
+    position:absolute; top:56%; left:50%; transform:translate(-50%,0);
+    padding:14px 30px; font-size:18px; border:none; border-radius:10px;
+    background:#e63946; color:white; z-index:21; display:none;
+  }
+
+  /* ---- Bottom controls ---- */
+  #laneControls {
+    position:absolute; bottom:24px; left:24px; z-index:10; display:flex; gap:16px;
+  }
+  #pedalControls {
+    position:absolute; bottom:24px; right:24px; z-index:10; display:flex; gap:14px; align-items:flex-end;
+  }
+  .roundBtn {
+    width:66px; height:66px; border-radius:50%;
+    background:rgba(20,20,20,0.5); border:2px solid rgba(255,255,255,0.5);
+    display:flex; align-items:center; justify-content:center;
+    color:white; font-size:26px;
+  }
+  .roundBtn.active { background:rgba(255,255,255,0.4); }
+  .pedal {
+    width:76px; height:100px; border-radius:14px;
+    background:rgba(210,210,210,0.35); border:1px solid rgba(255,255,255,0.5);
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    color:white; font-size:11px; font-weight:bold; letter-spacing:1px; padding-bottom:6px;
+  }
+  .pedal.active { background:rgba(255,255,255,0.55); }
+  .dots { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:14px; margin-bottom:8px; }
+  .dots div { width:6px; height:6px; border-radius:50%; background:rgba(0,0,0,0.35); }
+
+  /* ---- Nitro button ---- */
+  #nitroBtn {
+    position:absolute; bottom:150px; right:24px; z-index:10;
+    width:78px; height:78px; border-radius:50%;
+    background:rgba(10,20,30,0.55); border:3px solid #4fd8ff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:#4fd8ff; font-size:11px; font-weight:bold; letter-spacing:1px;
+    box-shadow:0 0 12px #4fd8ff88;
+  }
+  #nitroBtn.active { background:rgba(79,216,255,0.35); }
+  #nitroBtn.empty { opacity:0.35; border-color:#666; color:#888; box-shadow:none; }
+  #nitroIcon { font-size:22px; margin-bottom:2px; }
+</style>
+</head>
+<body>
+
+<div id="statsPanel">
+  <div class="statRow"><span>SCORE</span><span class="val" id="scoreVal">0</span></div>
+  <div class="statRow"><span>TIME LEFT</span><span class="val" id="timeVal">01:30</span></div>
+  <div class="statRow"><span>POSITION</span><span class="val" id="posVal">1/6</span></div>
+</div>
+
+<canvas id="minimap"></canvas>
+
+<div id="speedPanel">
+  <div><span id="speedVal">0</span> <span id="speedUnit">KM/H</span></div>
+  <div id="gearBarRow">
+    <div id="gearBar"></div>
+    <div id="gearNum">1</div>
+  </div>
+  <div id="distRow"><span>DISTANCE</span><span class="val" id="distVal">0.00 KM</span></div>
+</div>
+
+<div id="msg"></div>
+<button id="restartBtn">Race Again</button>
+
+<div id="laneControls">
+  <div class="roundBtn" id="leftBtn">◀</div>
+  <div class="roundBtn" id="rightBtn">▶</div>
+</div>
+
+<div id="nitroBtn">
+  <div id="nitroIcon">⚡</div>
+  <div>NITRO</div>
+</div>
+
+<div id="pedalControls">
+  <div class="pedal" id="brakeBtn">
+    <div class="dots">
+      <div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+    </div>
+    BRAKE
+  </div>
+  <div class="pedal" id="accelBtn">
+    <div class="dots">
+      <div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+    </div>
+    ACCELERATE
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ================= HUD ELEMENTS =================
+const scoreVal = document.getElementById('scoreVal');
+const timeVal = document.getElementById('timeVal');
+const posVal = document.getElementById('posVal');
+const speedVal = document.getElementById('speedVal');
+const gearNum = document.getElementById('gearNum');
+const gearBar = document.getElementById('gearBar');
+const distVal = document.getElementById('distVal');
+const msgEl = document.getElementById('msg');
+const restartBtn = document.getElementById('restartBtn');
+const nitroBtn = document.getElementById('nitroBtn');
+const minimapCanvas = document.getElementById('minimap');
+const mmCtx = minimapCanvas.getContext('2d');
+minimapCanvas.width = 130; minimapCanvas.height = 130;
+
+// Gear bar segments (color gradient like the reference)
+const gearColors = ['#3ddc45','#a8dc3d','#e8d93d','#e8a83d','#e85f3d','#e83d3d'];
+for (const c of gearColors) {
+  const seg = document.createElement('div');
+  seg.style.background = c;
+  gearBar.appendChild(seg);
+}
+const gearSegs = gearBar.children;
+
+// ================= THREE.JS SETUP =================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 40, 170);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const ambient = new THREE.AmbientLight(0xffffff, 0.75);
+scene.add(ambient);
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(20, 40, -10);
+sun.castShadow = true;
+scene.add(sun);
+
+// ================= ROAD =================
+const LANE_COUNT = 4;
+const LANE_WIDTH = 4;
+const ROAD_WIDTH = LANE_COUNT * LANE_WIDTH;
+const laneX = i => -ROAD_WIDTH/2 + LANE_WIDTH/2 + i * LANE_WIDTH;
+const LANE_XS = [0,1,2,3].map(laneX);
+
+const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, 400), new THREE.MeshStandardMaterial({ color: 0x3a3a3a }));
+road.rotation.x = -Math.PI/2;
+road.position.z = -150;
+road.receiveShadow = true;
+scene.add(road);
+
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x2d6e2d });
+const grassL = new THREE.Mesh(new THREE.PlaneGeometry(200,400), grassMat);
+grassL.rotation.x = -Math.PI/2;
+grassL.position.set(-ROAD_WIDTH/2 - 100, -0.01, -150);
+scene.add(grassL);
+const grassR = grassL.clone();
+grassR.position.x = ROAD_WIDTH/2 + 100;
+scene.add(grassR);
+
+const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+let dashes = [];
+for (let lane = 1; lane < LANE_COUNT; lane++) {
+  for (let i = 0; i < 20; i++) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 3), dashMat);
+    dash.rotation.x = -Math.PI/2;
+    dash.position.set(-ROAD_WIDTH/2 + lane * LANE_WIDTH, 0.01, i * 10 - 100);
+    scene.add(dash);
+    dashes.push(dash);
+  }
+}
+const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffdd00 });
+const edgeL = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 400), edgeMat);
+edgeL.rotation.x = -Math.PI/2;
+edgeL.position.set(-ROAD_WIDTH/2, 0.01, -150);
+scene.add(edgeL);
+const edgeR = edgeL.clone();
+edgeR.position.x = ROAD_WIDTH/2;
+scene.add(edgeR);
+
+// Roadside trees for scenery
+let trees = [];
+function createTree(x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.25,1.5,6), new THREE.MeshStandardMaterial({color:0x5a3d22}));
+  trunk.position.y = 0.75;
+  g.add(trunk);
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.2,2.5,8), new THREE.MeshStandardMaterial({color:0x1f6b2e}));
+  leaves.position.y = 2.3;
+  g.add(leaves);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return g;
+}
+for (let i = 0; i < 20; i++) {
+  trees.push(createTree(-ROAD_WIDTH/2 - 8 - Math.random()*10, i * 20 - 150));
+  trees.push(createTree(ROAD_WIDTH/2 + 8 + Math.random()*10, i * 20 - 150));
+}
+
+// ================= CAR FACTORY =================
+function createCar(color) {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8,0.6,3.6), new THREE.MeshStandardMaterial({ color }));
+  body.position.y = 0.5;
+  body.castShadow = true;
+  group.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.3,0.5,1.6), new THREE.MeshStandardMaterial({ color: 0x1c2733 }));
+  cabin.position.set(0, 0.95, -0.1);
+  cabin.castShadow = true;
+  group.add(cabin);
+  const wheelGeo = new THREE.CylinderGeometry(0.35,0.35,0.3,12);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  for (const wp of [[-0.9,0.35,1.2],[0.9,0.35,1.2],[-0.9,0.35,-1.2],[0.9,0.35,-1.2]]) {
+    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.rotation.z = Math.PI/2;
+    wheel.position.set(...wp);
+    group.add(wheel);
+  }
+  const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.15,0.05), new THREE.MeshBasicMaterial({color:0xff2222}));
+  tailL.position.set(-0.7,0.55,1.8);
+  group.add(tailL);
+  const tailR = tailL.clone();
+  tailR.position.x = 0.7;
+  group.add(tailR);
+  return group;
+}
+
+// ================= PLAYER =================
+const player = createCar(0xe63946);
+player.position.set(LANE_XS[1], 0, 0);
+scene.add(player);
+
+const playerState = {
+  lane: 1, targetX: LANE_XS[1],
+  speed: 0, maxSpeed: 220, baseMaxSpeed: 220,
+  accel: 55, brakeForce: 90, friction: 18,
+  distance: 0
+};
+
+// ================= AI TRAFFIC / OPPONENTS =================
+// 5 AI racers each with their own pace, used for traffic AND position ranking
+const aiColors = [0x3399ff, 0xffcc00, 0x33cc33, 0xff66cc, 0xcccccc];
+let aiCars = [];
+function spawnAI(i) {
+  const lane = Math.floor(Math.random() * LANE_COUNT);
+  const mesh = createCar(aiColors[i % aiColors.length]);
+  mesh.position.set(LANE_XS[lane], 0, -30 - i * 25);
+  scene.add(mesh);
+  return {
+    mesh, lane,
+    speed: 90 + Math.random() * 60,
+    distance: 0,
+    laneChangeTimer: 3 + Math.random() * 4
+  };
+}
+for (let i = 0; i < 5; i++) aiCars.push(spawnAI(i));
+
+// ================= GAME STATE =================
+let score = 0;
+let timeLeft = 90; // seconds
+let gameOver = false;
+let nitroCharge = 100; // 0-100
+const NITRO_DRAIN = 40; // per second while active
+const NITRO_RECHARGE = 6; // per second while inactive
+const NITRO_BOOST_MULT = 1.6;
+
+function resetGame() {
+  player.position.set(LANE_XS[1], 0, 0);
+  playerState.lane = 1;
+  playerState.targetX = LANE_XS[1];
+  playerState.speed = 0;
+  playerState.distance = 0;
+  score = 0;
+  timeLeft = 90;
+  gameOver = false;
+  nitroCharge = 100;
+  msgEl.textContent = '';
+  restartBtn.style.display = 'none';
+  for (const ai of aiCars) scene.remove(ai.mesh);
+  aiCars = [];
+  for (let i = 0; i < 5; i++) aiCars.push(spawnAI(i));
+}
+
+// ================= INPUT =================
+const controlState = { left:false, right:false, accel:false, brake:false, nitro:false };
+function bindBtn(id, key, activeClass) {
+  const el = document.getElementById(id);
+  const cls = activeClass || 'active';
+  const set = (v) => { controlState[key] = v; el.classList.toggle(cls, v); };
+  el.addEventListener('touchstart', e => { e.preventDefault(); set(true); });
+  el.addEventListener('touchend', e => { e.preventDefault(); set(false); });
+  el.addEventListener('touchcancel', () => set(false));
+  el.addEventListener('mousedown', e => { e.preventDefault(); set(true); });
+  el.addEventListener('mouseup', () => set(false));
+  el.addEventListener('mouseleave', () => set(false));
+}
+bindBtn('leftBtn', 'left');
+bindBtn('rightBtn', 'right');
+bindBtn('accelBtn', 'accel');
+bindBtn('brakeBtn', 'brake');
+bindBtn('nitroBtn', 'nitro');
+
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') controlState.left = true;
+  if (k === 'arrowright' || k === 'd') controlState.right = true;
+  if (k === 'arrowup' || k === 'w') controlState.accel = true;
+  if (k === 'arrowdown' || k === 's') controlState.brake = true;
+  if (k === ' ') controlState.nitro = true;
+});
+document.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') controlState.left = false;
+  if (k === 'arrowright' || k === 'd') controlState.right = false;
+  if (k === 'arrowup' || k === 'w') controlState.accel = false;
+  if (k === 'arrowdown' || k === 's') controlState.brake = false;
+  if (k === ' ') controlState.nitro = false;
+});
+restartBtn.addEventListener('click', resetGame);
+restartBtn.addEventListener('touchstart', e => { e.preventDefault(); resetGame(); });
+
+let laneSwitchCooldown = 0;
+let lastOvertakeCount = 0;
+
+// ================= UPDATE =================
+let lastTime = performance.now();
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
+}
+
+function update(dt) {
+  if (gameOver) return;
+
+  // Timer
+  timeLeft -= dt;
+  if (timeLeft <= 0) {
+    timeLeft = 0;
+    endRace(false);
+  }
+
+  // Lane switching (player)
+  laneSwitchCooldown -= dt;
+  if (laneSwitchCooldown <= 0) {
+    if (controlState.left && playerState.lane > 0) {
+      playerState.lane--; playerState.targetX = LANE_XS[playerState.lane]; laneSwitchCooldown = 0.22;
+    } else if (controlState.right && playerState.lane < LANE_COUNT - 1) {
+      playerState.lane++; playerState.targetX = LANE_XS[playerState.lane]; laneSwitchCooldown = 0.22;
+    }
+  }
+  player.position.x += (playerState.targetX - player.position.x) * Math.min(1, dt * 8);
+  player.rotation.z = (playerState.targetX - player.position.x) * -0.15;
+
+  // Nitro
+  let effectiveMax = playerState.baseMaxSpeed;
+  if (controlState.nitro && nitroCharge > 0) {
+    nitroCharge = Math.max(0, nitroCharge - NITRO_DRAIN * dt);
+    effectiveMax = playerState.baseMaxSpeed * NITRO_BOOST_MULT;
+    nitroBtn.classList.add('active');
+  } else {
+    nitroCharge = Math.min(100, nitroCharge + NITRO_RECHARGE * dt);
+    nitroBtn.classList.remove('active');
+  }
+  nitroBtn.classList.toggle('empty', nitroCharge < 5);
+  playerState.maxSpeed = effectiveMax;
+
+  // Speed
+  if (controlState.accel) {
+    playerState.speed += (controlState.nitro && nitroCharge > 0 ? playerState.accel * 1.8 : playerState.accel) * dt;
+  } else if (controlState.brake) {
+    playerState.speed -= playerState.brakeForce * dt;
+  } else {
+    playerState.speed -= playerState.friction * dt;
+  }
+  playerState.speed = Math.max(0, Math.min(playerState.maxSpeed, playerState.speed));
+
+  const metersPerSecond = playerState.speed / 3.6;
+  playerState.distance += metersPerSecond * dt;
+
+  // Score: distance-based + small continuous trickle
+  score = Math.floor(playerState.distance * 3);
+
+  // Scrolling dashes
+  for (const dash of dashes) {
+    dash.position.z += metersPerSecond * dt;
+    if (dash.position.z > 20) dash.position.z -= 200;
+  }
+
+  // AI cars: advance their own distance, move relative to player, occasionally change lanes
+  for (const ai of aiCars) {
+    ai.distance += (ai.speed / 3.6) * dt;
+    const relSpeedMs = (playerState.speed - ai.speed) / 3.6;
+    ai.mesh.position.z += relSpeedMs * dt;
+
+    ai.laneChangeTimer -= dt;
+    if (ai.laneChangeTimer <= 0) {
+      ai.laneChangeTimer = 4 + Math.random() * 5;
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const newLane = Math.max(0, Math.min(LANE_COUNT - 1, ai.lane + dir));
+      ai.lane = newLane;
+    }
+    ai.mesh.position.x += (LANE_XS[ai.lane] - ai.mesh.position.x) * Math.min(1, dt * 3);
+
+    // Recycle AI cars that fall behind or get left far ahead
+    if (ai.mesh.position.z > 15) {
+      ai.mesh.position.z = -150 - Math.random() * 30;
+      ai.lane = Math.floor(Math.random() * LANE_COUNT);
+      ai.speed = 90 + Math.random() * 60;
+    } else if (ai.mesh.position.z < -160) {
+      ai.mesh.position.z = -20 - Math.random() * 20;
+      ai.lane = Math.floor(Math.random() * LANE_COUNT);
+      ai.speed = 90 + Math.random() * 60;
+    }
+
+    // Collision with player
+    const dx = Math.abs(ai.mesh.position.x - player.position.x);
+    const dz = Math.abs(ai.mesh.position.z - player.position.z);
+    if (dx < 1.6 && dz < 3) {
+      playerState.speed *= 0.4; // crash penalty: lose speed instead of instant game over
+    }
+  }
+
+  // Position ranking (by total distance covered)
+  const allDistances = [playerState.distance, ...aiCars.map(a => a.distance)];
+  const sorted = [...allDistances].sort((a,b) => b - a);
+  const position = sorted.indexOf(playerState.distance) + 1;
+
+  // Camera follow
+  camera.position.set(player.position.x * 0.6, 4.5, player.position.z + 8);
+  camera.lookAt(player.position.x * 0.3, 1, player.position.z - 12);
+
+  // ---- HUD updates ----
+  scoreVal.textContent = score;
+  timeVal.textContent = formatTime(timeLeft);
+  posVal.textContent = `${position}/6`;
+  speedVal.textContent = Math.floor(playerState.speed);
+  distVal.textContent = (playerState.distance / 1000).toFixed(2) + ' KM';
+
+  const gear = Math.min(6, Math.max(1, Math.ceil((playerState.speed / playerState.maxSpeed) * 6)));
+  gearNum.textContent = gear;
+  for (let i = 0; i < gearSegs.length; i++) {
+    gearSegs[i].style.opacity = i < gear ? '1' : '0.25';
+  }
+
+  // Minimap draw
+  mmCtx.clearRect(0,0,130,130);
+  mmCtx.strokeStyle = 'rgba(255,255,255,0.5)';
+  mmCtx.lineWidth = 6;
+  mmCtx.beginPath();
+  mmCtx.moveTo(65, 120); mmCtx.lineTo(65, 10);
+  mmCtx.stroke();
+  // player marker
+  mmCtx.fillStyle = '#3ddc45';
+  mmCtx.beginPath(); mmCtx.arc(65, 110, 6, 0, Math.PI*2); mmCtx.fill();
+  // AI markers based on relative distance ahead/behind
+  mmCtx.fillStyle = '#ff5050';
+  for (const ai of aiCars) {
+    const rel = (ai.distance - playerState.distance);
+    const y = 110 - Math.max(-90, Math.min(90, rel * 0.15));
+    mmCtx.beginPath(); mmCtx.arc(65, y, 4, 0, Math.PI*2); mmCtx.fill();
+  }
+  // direction arrow
+  mmCtx.fillStyle = '#3ddc45';
+  mmCtx.beginPath();
+  mmCtx.moveTo(65, 95); mmCtx.lineTo(59, 108); mmCtx.lineTo(71, 108);
+  mmCtx.closePath(); mmCtx.fill();
+}
+
+function endRace(crashed) {
+  gameOver = true;
+  const allDistances = [playerState.distance, ...aiCars.map(a => a.distance)];
+  const sorted = [...allDistances].sort((a,b) => b - a);
+  const position = sorted.indexOf(playerState.distance) + 1;
+  msgEl.textContent = `Race Complete!\nFinished ${position}/6 — Score: ${score}`;
+  restartBtn.style.display = 'block';
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  renderer.render(scene, camera);
+}
+loop(performance.now());
+</script>
+</body>
+</html>
